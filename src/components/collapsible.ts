@@ -19,7 +19,9 @@ export type InCollapsibleItemComponentBase =
 
 export type InCollapsibleItemComponent = WithFragments<InCollapsibleItemComponentBase>;
 
-export type CollapsibleItem = {
+type ItemArgs = [label: string, ...components: (InCollapsibleItemComponent | null)[]];
+
+type CollapsibleItem = {
   label: string;
   description?: string;
   expanded?: boolean;
@@ -28,11 +30,29 @@ export type CollapsibleItem = {
 
 export interface CollapsibleComponent extends ComponentBase<'Collapsible', Omit<APICollapsibleComponent, 'type'>> {
   id: (id: number) => this;
-  add: (item: CollapsibleItem) => this;
+  add: (...args: ItemArgs) => this;
+  /** Set the description of the most recently added item. */
+  description: (description: string | undefined) => this;
+  /** Set whether the most recently added item starts expanded. */
+  expanded: (condition?: boolean) => this;
 }
 
-export function collapsible(...items: (CollapsibleItem | null)[]): CollapsibleComponent {
+export function collapsible(): CollapsibleComponent;
+export function collapsible(...args: ItemArgs): CollapsibleComponent;
+export function collapsible(
+  label?: string,
+  ...components: (InCollapsibleItemComponent | null)[]
+): CollapsibleComponent {
+  const items: CollapsibleItem[] = [];
   let idVar: number | undefined;
+
+  function currentItem() {
+    const item = items.at(-1);
+    if (!item) {
+      throw new Error('Add a collapsible item before setting its description or expanded state.');
+    }
+    return item;
+  }
 
   const output = {
     ...constructComponent('Collapsible', ({ stack, context }) => {
@@ -41,12 +61,11 @@ export function collapsible(...items: (CollapsibleItem | null)[]): CollapsibleCo
         throw new Error('Collapsibles must be at the top level or inside a container.');
       }
 
-      const visible = items.filter((item) => item !== null);
-      if (visible.length < 1 || visible.length > 10) {
+      if (items.length < 1 || items.length > 10) {
         throw new Error('A collapsible requires 1–10 items.');
       }
 
-      const rendered = visible.map(({ label, description, expanded, components }) => {
+      const rendered = items.map(({ label, description, expanded, components }) => {
         validateText(label, 'Collapsible item label', 100);
         if (description !== undefined) {
           validateText(description, 'Collapsible item description', 100);
@@ -81,11 +100,24 @@ export function collapsible(...items: (CollapsibleItem | null)[]): CollapsibleCo
       return output;
     },
 
-    add: (item: CollapsibleItem) => {
-      items.push(item);
+    add: (label: string, ...components: (InCollapsibleItemComponent | null)[]) => {
+      items.push({ label, components });
+      return output;
+    },
+
+    description: (description: string | undefined) => {
+      currentItem().description = description;
+      return output;
+    },
+
+    expanded: (condition = true) => {
+      currentItem().expanded = condition;
       return output;
     },
   };
 
+  if (label !== undefined) {
+    output.add(label, ...components);
+  }
   return output;
 }

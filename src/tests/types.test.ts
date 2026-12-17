@@ -34,26 +34,30 @@ void label('Class', radioGroup('class').addOption('Warrior', 'warrior').addOptio
 void label('Days', checkboxGroup('days').addOption('Monday', 'mon'));
 void label('Accepted', checkbox('accepted'));
 void label('Name', input('name').placeholder('Ada Lovelace'));
-const menu = overflow({ components: [fragment(null, action('Action', 'act'))] });
+const menu = overflow(fragment(null, action('Action', 'act'))).group('Options', action('Edit', 'edit'));
 void row(button('Open', 'open'), fragment(menu));
 void section(text('Content'), fragment(menu));
-void container(collapsible({ label: 'Details', components: [fragment(text('More'), menu)] }));
+void container(
+  collapsible()
+    .add('Details', fragment(text('More'), menu))
+    .expanded(),
+);
 void resolveDisUIModal('theme', 'Theme', fragment(label('Accent', fragment(colorPicker('accent')))));
 
 // @ts-expect-error a menu group can only contain menu action items
-void overflow({ components: [fragment(button('Invalid', 'invalid'))] });
+void overflow().group(fragment(button('Invalid', 'invalid')));
 
 // @ts-expect-error menu action items cannot be placed directly in a row
 void row(action('Invalid', 'invalid'));
 
 // @ts-expect-error collapsibles cannot nest through fragments
-void collapsible({ label: 'Invalid', components: [fragment(collapsible())] });
+void collapsible().add('Invalid', fragment(collapsible()));
 
 // @ts-expect-error a container cannot be a collapsible item child
-void collapsible({ label: 'Invalid', components: [container()] });
+void collapsible('Invalid', container());
 
 // @ts-expect-error thumbnails must be inside sections or galleries in a collapsible item
-void collapsible({ label: 'Invalid', components: [image('https://example.com/image.png')] });
+void collapsible('Invalid', image('https://example.com/image.png'));
 
 // @ts-expect-error color pickers belong in modal labels
 void row(fragment(colorPicker('invalid')));

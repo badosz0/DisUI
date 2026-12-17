@@ -3,28 +3,32 @@ import { type ComponentBase, componentId, constructComponent, render, validateTe
 import type { WithFragments } from './fragment';
 import type { MenuActionItemComponent } from './menu-action-item';
 
-export type OverflowMenuGroup = {
+type MenuAction = WithFragments<MenuActionItemComponent> | null;
+type GroupArgs = [labelOrAction?: string | MenuAction, ...actions: MenuAction[]];
+
+type OverflowMenuGroup = {
   label?: string;
-  components: readonly (WithFragments<MenuActionItemComponent> | null)[];
+  components: MenuAction[];
 };
 
 export interface OverflowMenuComponent extends ComponentBase<'OverflowMenu', Omit<APIOverflowMenuComponent, 'type'>> {
   id: (id: number) => this;
-  group: (group: OverflowMenuGroup) => this;
+  /** Add a group of actions, optionally preceded by a label. */
+  group: (...args: GroupArgs) => this;
 }
 
-export function overflow(...groups: (OverflowMenuGroup | null)[]): OverflowMenuComponent {
+export function overflow(...initial: GroupArgs): OverflowMenuComponent {
+  const groups: OverflowMenuGroup[] = [];
   let idVar: number | undefined;
 
   const output = {
     ...constructComponent('OverflowMenu', ({ stack, context }) => {
-      const visible = groups.filter((group) => group !== null);
-      if (visible.length < 1 || visible.length > 8) {
+      if (groups.length < 1 || groups.length > 8) {
         throw new Error('An overflow menu requires 1–8 groups.');
       }
 
       let total = 0;
-      const rendered = visible.map(({ label, components }) => {
+      const rendered = groups.map(({ label, components }) => {
         if (label !== undefined) {
           validateText(label, 'Overflow menu group label', 80);
         }
@@ -49,11 +53,18 @@ export function overflow(...groups: (OverflowMenuGroup | null)[]): OverflowMenuC
       return output;
     },
 
-    group: (group: OverflowMenuGroup) => {
-      groups.push(group);
+    group: (first?: string | MenuAction, ...actions: MenuAction[]) => {
+      if (typeof first === 'string') {
+        groups.push({ label: first, components: actions });
+      } else {
+        groups.push({ components: [first ?? null, ...actions] });
+      }
       return output;
     },
   };
 
+  if (initial.length) {
+    output.group(...initial);
+  }
   return output;
 }

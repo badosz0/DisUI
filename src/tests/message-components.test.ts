@@ -23,18 +23,23 @@ import {
 import { getContainerChildren, getRowChildren, TEST_IDS, TEST_URLS } from './helpers';
 
 describe('overflow menus', () => {
+  it('accepts actions with or without a leading group label', () => {
+    const menu = overflow('Manage', action('Edit', 'edit'), action('Pin', 'pin')).group(null, action('Help', 'help'));
+    const chained = overflow()
+      .group('Manage', action('Edit', 'edit'), action('Pin', 'pin'))
+      .group(action('Help', 'help'));
+    expect(resolveDisUI(menu)).toEqual(resolveDisUI(chained));
+  });
+
   it('renders grouped actions alongside buttons and inherits IDs and disabled state', () => {
-    const menu = overflow(null, {
-      label: 'Actions',
-      components: [
+    const menu = overflow()
+      .group(
+        'Actions',
         fragment(null, action('Edit', 'edit').id(3).emoji('📝')),
         action('Delete', 'delete').style('danger').description('Permanent').disabled(false),
-      ],
-    })
+      )
       .id(2)
-      .group({
-        components: [action('Docs', ` ${TEST_URLS.docs} `).style('link').emoji({ id: TEST_IDS.customEmoji })],
-      });
+      .group(action('Docs', ` ${TEST_URLS.docs} `).style('link').emoji({ id: TEST_IDS.customEmoji }));
 
     const { data } = resolveDisUI(container(row(button('Open', 'open'), fragment(menu)).disabled()).id('post'));
     expect(data.flags).toBe(MessageFlags.IsComponentsV2);
@@ -74,7 +79,7 @@ describe('overflow menus', () => {
   });
 
   it('auto-wraps bare menus in rows and leaves section accessories unwrapped', () => {
-    const menu = overflow({ components: [action('Edit', 'edit')] });
+    const menu = overflow(action('Edit', 'edit'));
     expect(resolveDisUI(ui(menu, section(text('Entry'), fragment(menu)))).data.components).toMatchObject([
       { type: ComponentType.ActionRow, components: [{ type: ComponentType.OverflowMenu }] },
       { type: ComponentType.Section, accessory: { type: ComponentType.OverflowMenu } },
@@ -84,7 +89,7 @@ describe('overflow menus', () => {
   });
 
   it('enforces row composition after adding and flattening children', () => {
-    const menu = overflow({ components: [action('Open', 'open')] });
+    const menu = overflow().group(action('Open', 'open'));
     const buttons = Array.from({ length: 4 }, (_, i) => button('Button', String(i)));
     const actions = row(fragment(...buttons), null, menu);
     expect(() => resolveDisUI(actions)).not.toThrow();
@@ -94,40 +99,71 @@ describe('overflow menus', () => {
 
   it('checks group counts and counts actions across all groups', () => {
     const actions = Array.from({ length: 9 }, (_, i) => action('Action', String(i)));
-    const groups = actions.map((item) => ({ components: [item] }));
+    const menu = overflow();
     expect(() => resolveDisUI(overflow())).toThrow('1–8 groups');
-    expect(() => resolveDisUI(overflow(...groups))).toThrow('1–8 groups');
-    expect(() => resolveDisUI(overflow({ components: [fragment(null)] }))).toThrow('one or more');
-    expect(() => resolveDisUI(overflow(...groups.slice(0, 8)))).not.toThrow();
-    expect(() => resolveDisUI(overflow(groups[0], { components: [fragment(...actions.slice(1))] }))).toThrow(
-      'at most 8',
-    );
+    for (const item of actions.slice(0, 8)) {
+      menu.group(item);
+    }
+    expect(() => resolveDisUI(menu)).not.toThrow();
+    expect(() => resolveDisUI(menu.group(actions[8]))).toThrow('1–8 groups');
+    expect(() => resolveDisUI(overflow(fragment(null)))).toThrow('one or more');
+    expect(() => resolveDisUI(overflow(actions[0]).group(fragment(...actions.slice(1))))).toThrow('at most 8');
   });
 
   it('validates labels, descriptions, URLs and the final prefixed custom ID', () => {
     const long = 'a'.repeat(101);
-    const menu = (item: ReturnType<typeof action>, label?: string) => overflow({ label, components: [item] });
-    expect(() => resolveDisUI(menu(action('Go', 'go'), ''))).toThrow('group label');
-    expect(() => resolveDisUI(menu(action(long, 'go')))).toThrow('item label');
-    expect(() => resolveDisUI(menu(action('Go', 'go').description(long)))).toThrow('description');
-    expect(() => resolveDisUI(container(menu(action('Go', 'a'.repeat(100)))).id('x'))).toThrow('custom ID');
-    expect(() => resolveDisUI(menu(action('Go', 'invalid').style('link')))).toThrow('absolute URL');
-    expect(() => resolveDisUI(menu(action('Go', TEST_URLS.docs + long.repeat(5)).style('link')))).toThrow('URL');
+    expect(() => resolveDisUI(overflow('', action('Go', 'go')))).toThrow('group label');
+    expect(() => resolveDisUI(overflow(action(long, 'go')))).toThrow('item label');
+    expect(() => resolveDisUI(overflow(action('Go', 'go').description(long)))).toThrow('description');
+    expect(() => resolveDisUI(container(overflow(action('Go', 'a'.repeat(100)))).id('x'))).toThrow('custom ID');
+    expect(() => resolveDisUI(overflow(action('Go', 'invalid').style('link')))).toThrow('absolute URL');
+    expect(() => resolveDisUI(overflow(action('Go', TEST_URLS.docs + long.repeat(5)).style('link')))).toThrow('URL');
   });
 });
 
 describe('collapsibles', () => {
+  it('applies fluent options only to the current item', () => {
+    const details = collapsible()
+      .add('First', text('One'))
+      .add('Second', text('Two'), text('Three'))
+      .description('More info')
+      .expanded()
+      .add('Third', text('Four'));
+
+    expect(resolveDisUI(details).data.components).toEqual([
+      {
+        type: ComponentType.Collapsible,
+        items: [
+          { label: 'First', components: [{ type: ComponentType.TextDisplay, content: 'One' }] },
+          {
+            label: 'Second',
+            description: 'More info',
+            expanded: true,
+            components: [
+              { type: ComponentType.TextDisplay, content: 'Two' },
+              { type: ComponentType.TextDisplay, content: 'Three' },
+            ],
+          },
+          { label: 'Third', components: [{ type: ComponentType.TextDisplay, content: 'Four' }] },
+        ],
+      },
+    ]);
+  });
+
   it('renders expanded and collapsed items with nested attachments and inherited context', () => {
     const icon = { name: 'icon.png', data: Buffer.from('icon') };
     const doc = { name: 'guide.pdf', data: Buffer.from('doc') };
-    const details = collapsible(null, {
-      label: 'Guide',
-      description: 'Start here',
-      expanded: true,
-      components: [fragment(text(''), section(text('Preview'), image(icon).size('small'))), divider(), file(doc)],
-    })
+    const details = collapsible(
+      'Guide',
+      fragment(text(''), section(text('Preview'), image(icon).size('small'))),
+      divider(),
+      file(doc),
+    )
+      .description('Start here')
+      .expanded()
       .id(1)
-      .add({ label: 'Actions', expanded: false, components: [null, button('Open', 'open')] });
+      .add('Actions', null, button('Open', 'open'))
+      .expanded(false);
     const { data, files } = resolveDisUI(container(fragment(details)).id('help').disabled());
     expect(files).toEqual([icon, doc]);
     expect(getContainerChildren(data)[0]).toMatchObject({
@@ -157,22 +193,27 @@ describe('collapsibles', () => {
   });
 
   it('checks item bounds, labels, descriptions and rendered child types', () => {
-    const item = { label: 'Info', components: [text('Details')] };
+    const details = collapsible();
     expect(() => resolveDisUI(collapsible())).toThrow('1–10 items');
-    expect(() => resolveDisUI(collapsible(...Array(10).fill(item)))).not.toThrow();
-    expect(() => resolveDisUI(collapsible(...Array(11).fill(item)))).toThrow('1–10 items');
-    expect(() => resolveDisUI(collapsible({ ...item, label: '' }))).toThrow('item label');
-    expect(() => resolveDisUI(collapsible({ ...item, description: 'a'.repeat(101) }))).toThrow('description');
-    expect(() => resolveDisUI(collapsible({ ...item, components: [null, fragment(text(''))] }))).toThrow(
-      'at least one',
+    expect(() => details.expanded()).toThrow('Add a collapsible item');
+    expect(() => details.description('Empty')).toThrow('Add a collapsible item');
+    for (let i = 0; i < 10; i++) {
+      details.add('Info', text('Details'));
+    }
+    expect(() => resolveDisUI(details)).not.toThrow();
+    expect(() => resolveDisUI(details.add('Extra', text('Overflow')))).toThrow('1–10 items');
+    expect(() => resolveDisUI(collapsible('', text('Details')))).toThrow('item label');
+    expect(() => resolveDisUI(collapsible('Info', text('Details')).description('a'.repeat(101)))).toThrow(
+      'description',
     );
-    expect(() => resolveDisUI(collapsible({ ...item, components: [collapsible(item) as never] }))).toThrow('top level');
-    expect(() => resolveDisUIEmbed(container(collapsible(item)))).toThrow('not supported');
+    expect(() => resolveDisUI(collapsible('Info', null, fragment(text(''))))).toThrow('at least one');
+    expect(() => resolveDisUI(collapsible('Info', collapsible() as never))).toThrow('top level');
+    expect(() => resolveDisUIEmbed(container(collapsible('Info', text('Details'))))).toThrow('not supported');
   });
 
   it('walks and counts components inside items and groups, excluding the wrappers', () => {
-    const menu = overflow({ components: [action('Pin', 'pin')] });
-    const details = collapsible({ label: 'Info', components: [section(text('Post'), menu)] });
+    const menu = overflow(action('Pin', 'pin'));
+    const details = collapsible().add('Info', section(text('Post'), menu));
     const visited: ComponentType[] = [];
     walkComponents(resolveDisUI(details).data.components ?? [], (component) => visited.push(component.type));
     expect(visited).toEqual([
