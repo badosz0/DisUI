@@ -1,23 +1,10 @@
 import type { APIMessageComponent } from 'discord-api-types/v10';
 import { type ComponentBase, constructComponent, render } from '../internal';
-import type { DividerComponent } from './divider';
-import type { FileComponent } from './file';
+import type { CollapsibleComponent, InCollapsibleItemComponentBase } from './collapsible';
 import type { WithFragments } from './fragment';
-import type { GalleryComponent } from './gallery';
 import type { ImageComponent } from './image';
-import type { InRowComponentBase, RowComponent } from './row';
-import type { SectionComponent } from './section';
-import type { TextComponent } from './text';
 
-export type InContainerComponentBase =
-  | TextComponent
-  | DividerComponent
-  | RowComponent
-  | GalleryComponent
-  | SectionComponent
-  | InRowComponentBase
-  | ImageComponent
-  | FileComponent;
+export type InContainerComponentBase = InCollapsibleItemComponentBase | ImageComponent | CollapsibleComponent;
 
 export type InContainerComponent = WithFragments<InContainerComponentBase>;
 

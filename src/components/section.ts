@@ -3,13 +3,14 @@ import { type ComponentBase, constructComponent, render } from '../internal';
 import type { ButtonComponent } from './button';
 import type { SingleWithFragments, WithFragments } from './fragment';
 import type { ImageComponent } from './image';
+import type { OverflowMenuComponent } from './overflow-menu';
 import { type TextComponent, text as textComponent } from './text';
 
 export interface SectionComponent
   extends ComponentBase<'Section', { components: APIMessageComponent[]; accessory: APIMessageComponent | null }> {}
 
 type SectionTextComponent = WithFragments<TextComponent>;
-type SectionAccessoryComponent = SingleWithFragments<ImageComponent | ButtonComponent>;
+type SectionAccessoryComponent = SingleWithFragments<ImageComponent | ButtonComponent | OverflowMenuComponent>;
 
 export function section(
   text: SectionTextComponent | (SectionTextComponent | null)[] | null,

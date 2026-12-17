@@ -3,12 +3,26 @@ import { type DisUIComponent, DisUIComponentType, type DisUIComponentTypeName, D
 
 const AUTO_WRAP_WITH_ROW = new Set<number>([
   DisUIComponentType.Button,
+  DisUIComponentType.OverflowMenu,
   DisUIComponentType.Select,
   DisUIComponentType.UserSelect,
   DisUIComponentType.RoleSelect,
   DisUIComponentType.MentionableSelect,
   DisUIComponentType.ChannelSelect,
 ]);
+
+export function validateText(value: string, field: string, max: number) {
+  if (typeof value !== 'string' || value.length < 1 || value.length > max) {
+    throw new Error(`${field} must be 1–${max} characters.`);
+  }
+}
+
+export function componentId(id: number) {
+  if (!Number.isInteger(id) || id < 0 || id > 0xffffffff) {
+    throw new Error('Component IDs must be unsigned 32-bit integers.');
+  }
+  return id;
+}
 
 export type ComponentBase<T extends DisUIComponentTypeName, D> = {
   [DisUISymbol]: {

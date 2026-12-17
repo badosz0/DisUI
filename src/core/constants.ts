@@ -22,6 +22,10 @@ export const DisUIComponentType = {
   RadioGroup: 21,
   CheckboxGroup: 22,
   Checkbox: 23,
+  Collapsible: 24,
+  OverflowMenu: 25,
+  MenuActionItem: 26,
+  ColorPicker: 28,
 } as const;
 
 export type DisUIComponentTypeName = keyof typeof DisUIComponentType;

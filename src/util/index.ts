@@ -14,8 +14,22 @@ export function walkComponents(components: APIMessageComponent[], callback: (com
     }
 
     if (component.type === ComponentType.Section) {
-      walkComponents([component.accessory], callback);
+      if (component.accessory) {
+        walkComponents([component.accessory], callback);
+      }
       walkComponents(component.components, callback);
+    }
+
+    if (component.type === ComponentType.Collapsible) {
+      for (const item of component.items) {
+        walkComponents(item.components, callback);
+      }
+    }
+
+    if (component.type === ComponentType.OverflowMenu) {
+      for (const group of component.groups) {
+        walkComponents(group.components, callback);
+      }
     }
   }
 }

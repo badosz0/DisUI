@@ -1,10 +1,84 @@
 /** biome-ignore-all lint/style/noNonNullAssertion: Test narrowing */
-import { ComponentType, TextInputStyle } from 'discord-api-types/v10';
+import { ComponentType, InteractionResponseType, TextInputStyle } from 'discord-api-types/v10';
 import { describe, expect, it } from 'vitest';
-import { checkbox, checkboxGroup, input, label, radioGroup, select } from '../components';
+import { checkbox, checkboxGroup, colorPicker, fragment, input, label, radioGroup, select, text } from '../components';
+import { resolveDisUIModal } from '../core';
 import { render } from '../internal';
 
 describe('modal components', () => {
+  it('resolves labeled color pickers into a modal response with RGB defaults', () => {
+    const response = resolveDisUIModal(
+      'team_setup',
+      'Team setup',
+      null,
+      fragment(
+        text('Choose your team colors'),
+        label('Accent', fragment(colorPicker('accent').id(2).required().default('#5865F2'))).id(1),
+        label('Banner', colorPicker('banner').required(false)).description('Optional'),
+      ),
+    );
+    expect(response).toEqual({
+      type: InteractionResponseType.Modal,
+      data: {
+        custom_id: 'team_setup',
+        title: 'Team setup',
+        components: [
+          { type: ComponentType.TextDisplay, content: 'Choose your team colors' },
+          {
+            type: ComponentType.Label,
+            id: 1,
+            label: 'Accent',
+            component: {
+              type: ComponentType.ColorPicker,
+              id: 2,
+              custom_id: 'accent',
+              required: true,
+              default: 0x5865f2,
+            },
+          },
+          {
+            type: ComponentType.Label,
+            label: 'Banner',
+            description: 'Optional',
+            component: { type: ComponentType.ColorPicker, custom_id: 'banner', required: false },
+          },
+        ],
+      },
+    });
+  });
+
+  it('preserves RGB boundaries, expands shorthand hex and allows clearing a default', () => {
+    const picker = colorPicker('accent');
+    const field = label('Accent', picker);
+    for (const color of [0, 0xffffff]) {
+      expect(render(label('Accent', picker.default(color)))[0]).toHaveProperty('component.default', color);
+    }
+    picker.default('#abc');
+    expect(render([field], [], { id: 'team' })[0]).toMatchObject({
+      component: { custom_id: 'team-accent', default: 0xaabbcc },
+    });
+    picker.default(undefined);
+    expect(JSON.stringify(render(field))).not.toContain('default');
+  });
+
+  it('rejects invalid colors and misplaced or unidentified pickers', () => {
+    for (const color of [-1, 0x1000000, 1.5, Number.NaN, '#1234', '#zzzzzz', '#ffffffff']) {
+      expect(() => colorPicker('accent').default(color)).toThrow('RGB');
+    }
+    expect(() => render(colorPicker('unlabeled'))).toThrow('inside a label');
+    expect(() => render(label('Accent', colorPicker('')))).toThrow('custom ID');
+    expect(() => render(label('Colors', fragment(colorPicker('a'), colorPicker('b'))))).toThrow('exactly one');
+    expect(() => colorPicker('accent').id(-1)).toThrow('32-bit');
+  });
+
+  it('checks modal metadata and the number of rendered components', () => {
+    const field = label('Color', colorPicker('color'));
+    expect(() => resolveDisUIModal('', 'Palette', field)).toThrow('custom ID');
+    expect(() => resolveDisUIModal('id', 'a'.repeat(46), field)).toThrow('title');
+    expect(() => resolveDisUIModal('id', 'Palette', fragment(null))).toThrow('1–5 components');
+    expect(() => resolveDisUIModal('id', 'Palette', ...Array(6).fill(field))).toThrow('1–5 components');
+  });
+
   it('renders labels around raw label child components', () => {
     const resolved = render(
       label(
